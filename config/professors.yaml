@@ -1,0 +1,114 @@
+professors:
+  - canonical_name: Thomas Kuhr
+    aliases:
+      - Thomas Kuhr
+      - T. Kuhr
+      - Prof. Kuhr
+      - Kuhr
+      - TK
+    fields:
+      - Belle II
+      - flavor physics
+      - reconstruction
+      - machine learning
+
+  - canonical_name: Christian Kiesling
+    aliases:
+      - Christian Kiesling
+      - C. Kiesling
+      - Prof. Kiesling
+      - Kiesling
+      - CK
+    fields:
+      - Belle II
+      - detector
+      - flavor physics
+
+  - canonical_name: Lukas Heinrich
+    aliases:
+      - Lukas Heinrich
+      - L. Heinrich
+      - Prof. Heinrich
+      - Heinrich
+      - LH
+    fields:
+      - ATLAS
+      - statistics
+      - inference
+      - pyhf
+
+  - canonical_name: Torsten Enßlin
+    aliases:
+      - Torsten Enßlin
+      - Torsten Ensslin
+      - T. Enßlin
+      - T. Ensslin
+      - Prof. Enßlin
+      - Prof. Ensslin
+      - Enßlin
+      - Ensslin
+      - TE
+    fields:
+      - cosmology
+      - information theory
+      - statistics
+
+  - canonical_name: Gerhard Buchalla
+    aliases:
+      - Gerhard Buchalla
+      - G. Buchalla
+      - Buchalla
+    fields:
+      - flavor theory
+      - EFT
+      - weak interaction
+
+  - canonical_name: Georgi Dvali
+    aliases:
+      - Georgi Dvali
+      - G. Dvali
+      - Dvali
+    fields:
+      - BSM
+      - gravity
+      - theory
+
+  - canonical_name: Viatcheslav Mukhanov
+    aliases:
+      - Viatcheslav Mukhanov
+      - V. Mukhanov
+      - Mukhanov
+    fields:
+      - cosmology
+      - inflation
+      - theory
+
+  - canonical_name: Ivo Sachs
+    aliases:
+      - Ivo Sachs
+      - I. Sachs
+      - Sachs
+    fields:
+      - QFT
+      - string theory
+
+  - canonical_name: Ulrich Schollwöck
+    aliases:
+      - Ulrich Schollwöck
+      - Ulrich Schollwoeck
+      - U. Schollwöck
+      - U. Schollwoeck
+      - Schollwöck
+      - Schollwoeck
+    fields:
+      - condensed matter
+      - tensor networks
+
+  - canonical_name: Immanuel Bloch
+    aliases:
+      - Immanuel Bloch
+      - I. Bloch
+      - Bloch
+    fields:
+      - quantum optics
+      - cold atoms
