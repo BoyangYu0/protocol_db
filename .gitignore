@@ -2,10 +2,47 @@
 __pycache__/
 *.py[oc]
 build/
-dist/
 wheels/
 *.egg-info
 
 .env
 
-data/
+# Local environments and caches
+.venv/
+.venv_*/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Sensitive source data. Do not sync raw protocols or generated databases to GitHub.
+/data/
+/protocol_search/data/
+/dist/
+/test.txt
+/prompt.md
+*.pdf
+*.doc
+*.docx
+*.ps
+
+# Static web app build/dependency artifacts.
+/phd_protocol_search_web/node_modules/
+/phd_protocol_search_web/dist/
+/phd_protocol_search_web/generated/
+/phd_protocol_search_web/public/generated/
+/phd_protocol_search_web/generated_inspection.json
+/phd_protocol_search_web/src/data/generatedBundle.json
+
+# Local distribution archives and review exports.
+*.zip
+protocol_patch_*.json
+manual_name_corrections_review_patch.json
+data_quality_report.json
+professor_review_queue.json
+low_confidence_followups.json
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
