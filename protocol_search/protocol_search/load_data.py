@@ -6,12 +6,14 @@ from typing import Any, Optional
 
 from pydantic import ValidationError
 
-from .normalize import compact_text, unique_clean
+from .cleanup import merge_nearby_followup_duplicates, regularize_question_structure
+from .normalize import compact_text, infer_theory_experiment, unique_clean
 from .paths import MANUAL_QUESTION_PROFESSOR_CORRECTIONS, SCHEMA_ISSUES, SOURCE_NORMALIZED_DIR, ensure_dirs
 from .professor_registry import ProfessorRegistry, build_corrected_registry
 from .recommendations import enrich_recommendations
 from .repair import repair_followups
 from .schema import FollowUp, ProfessorComment, ProfessorMention, ProtocolRecord, QuestionRecord, StudyRecommendation
+from .taxonomy import regularize_question_taxonomy
 
 
 def _listify(value: Any) -> list[Any]:
@@ -30,7 +32,7 @@ def _coerce_followup(item: Any) -> Optional[FollowUp]:
         text = compact_text(item.get("text") or item.get("question_text") or item.get("followup_text"))
         if not text:
             return None
-        return FollowUp(text=text, relation=item.get("relation", "clarification"))
+        return FollowUp(**{**item, "text": text, "relation": item.get("relation", "clarification")})
     return None
 
 
@@ -63,8 +65,17 @@ def normalize_record(data: dict[str, Any], registry: ProfessorRegistry) -> Proto
             note = correction.get("note") or "Professor repaired from original source text."
             extraction_notes = f"{extraction_notes}; {note}" if extraction_notes else note
         followups = [f for f in (_coerce_followup(item) for item in _listify(raw_q.get("followups"))) if f]
-        question = QuestionRecord(
-            **{
+        raw_followup_text = [followup.text for followup in followups]
+        taxonomy = regularize_question_taxonomy(
+            compact_text(raw_q.get("question_text") or raw_q.get("text") or raw_q.get("original_question_text")),
+            raw_followup_text,
+            unique_clean(raw_q.get("fields", [])),
+            unique_clean(raw_q.get("experiments", [])),
+            unique_clean(raw_q.get("tags", [])),
+            unique_clean(raw_q.get("keywords", [])),
+        )
+        question = regularize_question_structure(
+            QuestionRecord(**{
                 **raw_q,
                 "question_id": qid,
                 "question_text": compact_text(raw_q.get("question_text") or raw_q.get("text") or raw_q.get("original_question_text")),
@@ -73,14 +84,23 @@ def normalize_record(data: dict[str, Any], registry: ProfessorRegistry) -> Proto
                 "professor": professor,
                 "canonical_professor": canonical,
                 "extraction_notes": extraction_notes,
-                "fields": unique_clean(raw_q.get("fields", [])),
+                "fields": taxonomy["fields"],
+                "subfields": taxonomy["subfields"],
                 "experiments": unique_clean(raw_q.get("experiments", [])),
-                "tags": unique_clean(raw_q.get("tags", [])),
+                "theory_or_experiment": infer_theory_experiment(
+                    [*taxonomy["fields"], *taxonomy["subfields"]],
+                    unique_clean(raw_q.get("experiments", [])),
+                    raw_q.get("theory_or_experiment"),
+                ),
+                "tags": taxonomy["tags"],
+                "topics": taxonomy["topics"],
                 "keywords": unique_clean(raw_q.get("keywords", [])),
                 "source_sentences": unique_clean([raw_q.get("original_question_text"), raw_q.get("question_text")]),
-            }
+            })
         )
         questions.append(question)
+
+    questions, question_id_remap = merge_nearby_followup_duplicates(questions)
 
     mentions = []
     for raw in _listify(data.get("professor_mentions")):
@@ -104,7 +124,12 @@ def normalize_record(data: dict[str, Any], registry: ProfessorRegistry) -> Proto
             )
 
     recommendations = [
-        StudyRecommendation(**r)
+        StudyRecommendation(
+            **{
+                **r,
+                "related_question_id": question_id_remap.get(r.get("related_question_id"), r.get("related_question_id")),
+            }
+        )
         for r in _listify(data.get("study_recommendations"))
         if isinstance(r, dict) and compact_text(r.get("recommendation_text"))
     ]
@@ -131,9 +156,9 @@ def normalize_record(data: dict[str, Any], registry: ProfessorRegistry) -> Proto
             "source_file": compact_text(data.get("source_file")) or "",
             "title": data.get("title") or data.get("short_summary") or data.get("protocol_id"),
             "detected_professors": unique_clean(registry.resolve(p) for p in data.get("detected_professors", [])),
-            "detected_fields": unique_clean(data.get("detected_fields", [])),
+            "detected_fields": unique_clean(field for question in questions for field in question.fields),
             "detected_experiments": unique_clean(data.get("detected_experiments", [])),
-            "detected_tags": unique_clean(data.get("detected_tags", [])),
+            "detected_tags": unique_clean(tag for question in questions for tag in question.tags),
             "professor_mentions": mentions,
             "questions": questions,
             "study_recommendations": recommendations,

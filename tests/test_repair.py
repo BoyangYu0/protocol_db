@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from protocol_search.repair import repair_followups
+from protocol_search.cleanup import split_compound_question
 from protocol_search.schema import FollowUp, ProtocolRecord, QuestionRecord
 
 
@@ -13,3 +14,9 @@ def test_repair_marks_unknown_professor_followup_low_confidence() -> None:
     repaired = repair_followups(protocol)
     assert repaired.questions[0].followups[0].linkage_confidence == "low"
 
+
+def test_cleanup_splits_comma_joined_followup() -> None:
+    assert split_compound_question("How common are such events, and why are they suppressed?") == [
+        "How common are such events?",
+        "Why are they suppressed?",
+    ]

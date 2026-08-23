@@ -33,8 +33,11 @@ def search(
     professor: str = "",
     canonical_professor: str = "",
     field: str = "",
+    subfield: str = "",
     theory_experiment: str = "",
     tag: str = "",
+    topic: str = "",
+    source_protocol: str = "",
     limit: int = 100,
     db_path: Path = SQLITE_PATH,
 ) -> list[dict[str, Any]]:
@@ -55,12 +58,21 @@ def search(
     if field.strip():
         where.append("fields LIKE ?")
         params.append(f"%{field.strip()}%")
+    if subfield.strip():
+        where.append("fields LIKE ?")
+        params.append(f"%{subfield.strip()}%")
     if theory_experiment.strip() and theory_experiment != "any":
         where.append("theory_experiment = ?")
         params.append(theory_experiment)
     if tag.strip():
-        where.append("(tags LIKE ? OR topic LIKE ?)")
-        params.extend([f"%{tag.strip()}%", f"%{tag.strip()}%"])
+        where.append("tags LIKE ?")
+        params.append(f"%{tag.strip()}%")
+    if topic.strip():
+        where.append("topic LIKE ?")
+        params.append(f"%{topic.strip()}%")
+    if source_protocol.strip():
+        where.append("fts_index.protocol_id = ?")
+        params.append(source_protocol.strip())
     fetch_limit = max(limit * 8, limit + 50)
     sql = f"""
       SELECT {rank_expr}, fts_index.*, p.title, p.source_file, p.source_path
@@ -156,7 +168,7 @@ def hydrate_result(row: dict[str, Any], db_path: Path = SQLITE_PATH) -> dict[str
         "followups": followups,
         "original_sentences": source_sentences,
         "tags": _json_list(q["tags"]) if q else row["tags"].split(),
-        "topics": _json_list(q["fields"]) if q else row["fields"].split(),
+        "topics": _json_list(q["topics"]) if q else row["topic"].split(),
         "recommendations": recommendations,
         "comments": comments,
         "confidence": q["confidence"] if q else None,
@@ -208,3 +220,26 @@ def protocol_counts(db_path: Path = SQLITE_PATH) -> dict[str, int]:
     }
     con.close()
     return out
+
+
+def search_filter_options(db_path: Path = SQLITE_PATH) -> dict[str, list[str]]:
+    con = connect(db_path)
+    rows = con.execute(
+        "SELECT protocol_id, canonical_professor, fields, subfields, theory_or_experiment, tags, topics FROM questions"
+    ).fetchall()
+    con.close()
+    values: dict[str, set[str]] = {
+        "professors": set(), "fields": set(), "subfields": set(), "labels": set(),
+        "tags": set(), "topics": set(), "sources": set(),
+    }
+    for row in rows:
+        if row["canonical_professor"] and row["canonical_professor"] != "unknown":
+            values["professors"].add(row["canonical_professor"])
+        values["fields"].update(_json_list(row["fields"]))
+        values["subfields"].update(_json_list(row["subfields"]))
+        values["tags"].update(_json_list(row["tags"]))
+        values["topics"].update(_json_list(row["topics"]))
+        if row["theory_or_experiment"] and row["theory_or_experiment"] != "unknown":
+            values["labels"].add(row["theory_or_experiment"])
+        values["sources"].add(row["protocol_id"])
+    return {key: sorted(items, key=str.casefold) for key, items in values.items()}

@@ -3,9 +3,13 @@ import { buildRegistry, ProfessorResolver } from "../lib/registry";
 import { normalizeRawProtocol } from "../lib/normalize";
 import { repairFollowups } from "../lib/followups";
 import { extractNarrativeRecommendations } from "../lib/recommendations";
-import { documentsForBundle, searchBundle } from "../lib/search";
+import { createMiniSearch, documentsForBundle, searchBundle } from "../lib/search";
 import { dataBundleSchema, protocolPatchSchema, type DataBundle, type QuestionRecord } from "../types/schemas";
 import { draftProtocolFromText } from "../pages/AddProtocolPage";
+import { regularizeBundle, splitCompoundQuestion } from "../lib/refine";
+import { canonicalTaxonomyValues } from "../lib/taxonomy";
+import { sourceProtocolHref } from "../lib/source";
+import { availableSearchOptions } from "../pages/SearchPage";
 
 const registry = buildRegistry(
   { professors: ["Dorothee", "unknown"], fields: ["particle physics"], experiments: ["ATLAS"], tags: [] },
@@ -126,7 +130,10 @@ describe("search", () => {
     const protocol = normalizeRawProtocol({
       protocol_id: "search_protocol",
       source_file: "search.txt",
-      questions: [{ question_id: "Q1", question_text: "Explain CKM unitarity triangle.", professor: "Dorothee", tags: ["ckm"] }]
+      questions: [
+        { question_id: "Q1", question_text: "Explain CKM unitarity triangle.", professor: "Dorothee", tags: ["ckm"] },
+        { question_id: "Q2", question_text: "Explain gravitational lensing.", professor: "unknown", tags: ["gravity"] }
+      ]
     }, resolver, "data/normalized/search.json").protocol!;
     const bundle: DataBundle = dataBundleSchema.parse({
       generated_at: new Date().toISOString(),
@@ -136,11 +143,79 @@ describe("search", () => {
       recommendations: protocol.study_recommendations,
       comments: [],
       quality_issues: [],
-      stats: { protocols: 1, questions: 1, professors: registry.professors.length, recommendations: 0, comments: 0, quality_issues: 0 }
+      stats: { protocols: 1, questions: 2, professors: registry.professors.length, recommendations: 0, comments: 0, quality_issues: 0 }
     });
     expect(documentsForBundle(bundle)[0].source_path).toBe("data/normalized/search.json");
     const results = searchBundle(bundle, "CKM", { professorCanonical: "Dorothee Schaile" });
     expect(results[0].question.source_file).toBe("search.txt");
+    const documents = documentsForBundle(bundle);
+    const options = availableSearchOptions(bundle, "", { tag: "ckm" }, createMiniSearch(documents));
+    expect(options.professors).toEqual(["Dorothee Schaile"]);
+    expect(options.tags).toEqual(["ckm", "gravity"]);
+  });
+
+  it("builds portable links to bundled raw source protocols", () => {
+    expect(sourceProtocolHref("Protocol with spaces.pdf")).toBe("./original_protocols/raw/Protocol%20with%20spaces.pdf");
+    expect(sourceProtocolHref("folder/source.txt")).toBe("./original_protocols/raw/folder/source.txt");
+    expect(sourceProtocolHref("source.txt", "What is CKM?")).toBe("./original_protocols/raw/source.txt#:~:text=What%20is%20CKM%3F");
+  });
+});
+
+describe("sentence and taxonomy regularization", () => {
+  it("splits clear compound questions into a main question and follow-ups", () => {
+    expect(splitCompoundQuestion("What is cosmic radiation? What are its components?")).toEqual([
+      "What is cosmic radiation?",
+      "What are its components?"
+    ]);
+    expect(splitCompoundQuestion("What are EFTs; how are Wilson coefficients used?")).toEqual([
+      "What are EFTs?",
+      "How are Wilson coefficients used?"
+    ]);
+  });
+
+  it("merges exact nearby follow-up duplicates and applies controlled menus", () => {
+    const protocol = normalizeRawProtocol({
+      protocol_id: "regularized_protocol",
+      source_file: "regularized.txt",
+      questions: [
+        {
+          question_id: "Q1",
+          question_text: "How is the Higgs signal reconstructed? What are the main backgrounds?",
+          original_question_text: "Wie wird das Higgs-Signal rekonstruiert? Was sind die Untergründe?",
+          professor: "Dorothee",
+          fields: ["particle physics", "ATLAS"],
+          tags: ["higgs", "reconstruction", "backgrounds"],
+          followups: ["How is the detector calibrated?"]
+        },
+        {
+          question_id: "Q2",
+          question_text: "How is the detector calibrated?",
+          original_question_text: "Wie wird der Detektor kalibriert?",
+          professor: "Dorothee",
+          fields: ["detector physics"],
+          tags: ["calibration"]
+        }
+      ]
+    }, resolver).protocol!;
+    const base: DataBundle = dataBundleSchema.parse({
+      generated_at: new Date().toISOString(),
+      source_root: "..",
+      protocols: [protocol],
+      professors: registry.professors,
+      recommendations: [],
+      comments: [],
+      quality_issues: [],
+      stats: { protocols: 1, questions: 2, professors: registry.professors.length, recommendations: 0, comments: 0, quality_issues: 0 }
+    });
+    const repaired = regularizeBundle(base);
+    const question = repaired.protocols[0].questions[0];
+    expect(repaired.protocols[0].questions).toHaveLength(1);
+    expect(question.question).toBe("How is the Higgs signal reconstructed?");
+    expect(question.followups.map((item) => item.text)).toContain("What are the main backgrounds?");
+    expect(question.followups.find((item) => item.text === "How is the detector calibrated?")?.original_text).toBe("Wie wird der Detektor kalibriert?");
+    expect(question.original_sentences.map((sentence) => sentence.kind)).toEqual(["original", "translated_regularised"]);
+    expect(canonicalTaxonomyValues("fields")).toContain(question.professor_fields[0]);
+    expect(canonicalTaxonomyValues("topics")).toEqual(expect.arrayContaining(question.topics));
   });
 });
 

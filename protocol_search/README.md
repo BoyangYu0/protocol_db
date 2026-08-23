@@ -1,120 +1,64 @@
-# PhD Protocol Search
+# Python Protocol Search
 
-Local Streamlit search app for defense protocol preparation. The JSON files in `../data/normalized` remain the source of truth; generated registries and SQLite indexes are written separately under `protocol_search/data`.
+Maintainer-oriented Streamlit and SQLite implementation. It reads private normalized JSON, resolves professor aliases, cleans search facets, generates a disposable SQLite FTS index, and keeps links back to unchanged raw source files.
 
-## Quick Start
+## Data is external
+
+Do not add protocol data under Git. Configure:
+
+```text
+PROTOCOL_SEARCH_SOURCE_DATA_DIR   private directory with raw/ and normalized/
+PROTOCOL_SEARCH_REGISTRY_DIR      private registry directory
+PROTOCOL_SEARCH_APP_DATA_DIR      private generated registry/index directory
+```
+
+The legacy defaults `../data/` and `protocol_search/data/` remain supported but are ignored by Git.
+
+## Run
 
 ```bash
 python -m pip install -r protocol_search/requirements.txt
-PYTHONPATH=protocol_search python3 -m protocol_search.index_sqlite
+PYTHONPATH=protocol_search python -m protocol_search.index_sqlite
 PYTHONPATH=protocol_search python -m streamlit run protocol_search/app.py
 ```
 
-## Launchers
+Windows and Linux launchers at the repository root use the same environment variables.
 
-Ubuntu, Linux, or WSL2:
+## Cleanup and alias policy
 
-```bash
-./run_protocol_search_ubuntu.sh
-```
+- Alias matching uses normalized exact keys, including Unicode/ASCII variants.
+- Canonical names and all configured metadata aliases are searchable.
+- An ambiguous alias is not assigned implicitly; add an explicit correction before it resolves.
+- Aggregate labels such as committees or slash-separated names resolve to the unidentified bucket rather than a person.
+- Clear compound prompts are separated into a main question and follow-ups.
+- A nearby standalone question is merged only when it exactly duplicates an explicit follow-up from the same canonical professor.
+- Fields, subfields, topics, and tags use controlled physics terms shared in policy with the static application.
+- Raw and normalized input files are read-only; generated registries and indexes are written under `PROTOCOL_SEARCH_APP_DATA_DIR`.
 
-Stop it:
+## Manual corrections
 
-```bash
-./stop_protocol_search_ubuntu.sh
-```
-
-Windows:
-
-```bat
-run_protocol_search_windows.bat
-```
-
-Stop it:
-
-```bat
-stop_protocol_search_windows.bat
-```
-
-These launchers start the app detached, so `Ctrl+C` in the terminal will not stop the Streamlit process. Open:
+Generated/manual correction files live under:
 
 ```text
-http://localhost:8501
+$PROTOCOL_SEARCH_APP_DATA_DIR/registry/
 ```
 
-You can pass a different port:
+The source registry is read from `PROTOCOL_SEARCH_REGISTRY_DIR`. Review ambiguous aliases and unidentified professor labels before accepting a correction.
+
+## Validate and test
+
+Private integration validation:
 
 ```bash
-./run_protocol_search_ubuntu.sh 8502
+python scripts/validate_private_search.py \
+  --source-data-dir /private/path/private_protocol_data \
+  --registry-dir /private/path/private_protocol_data/registry
 ```
 
-The Ubuntu/Linux launcher keeps the terminal open and prints both:
-
-```text
-http://localhost:<port>
-http://127.0.0.1:<port>
-```
-
-In WSL2, copy one of those URLs into the Windows browser if automatic opening does not work.
-
-The launchers require Python 3.9+ and create a local virtual environment in `.venv_protocol_search`, so users do not need `uv` or global Python packages.
-
-or on Windows:
-
-```bat
-run_protocol_search_windows.bat 8502
-```
-
-## Setup in Windows 11
-
-Either run the Windows batch file from an extracted copy of this project, or use WSL2 and the Ubuntu/Linux launcher. From Windows, open the printed local Streamlit URL in a browser.
-
-## Rebuild the Index
+Synthetic unit tests:
 
 ```bash
-PYTHONPATH=protocol_search python3 -m protocol_search.index_sqlite
-```
-
-The app also has a `Rebuild index` button. The SQLite database is generated at `protocol_search/data/search_index/protocols.sqlite`.
-
-## Add a Protocol
-
-Open the `Add Protocol` page, fill the structured fields, optionally paste narrative text, and submit. The page writes a normalized JSON record to `data/normalized` and rebuilds the index.
-
-## Edit Manual Corrections
-
-Professor correction inputs are:
-
-- Existing legacy file: `data/label_corrections.json`
-- App-specific file: `protocol_search/data/registry/manual_name_corrections.json`
-
-After editing either file, rebuild the index. The generated corrected registry is written to `protocol_search/data/registry/label_registry_corrected.json`. Low-confidence names and ambiguous aliases are written to `protocol_search/data/registry/professor_review_queue.json`.
-
-## Data Quality
-
-Open the `Data Quality` page to review:
-
-- unknown professors
-- ambiguous aliases
-- low-confidence follow-up links
-- schema validation failures
-- missing source files
-
-The page exports JSON and CSV review reports under `protocol_search/data/registry`.
-
-## Tests
-
-```bash
-python -m pip install -r protocol_search/requirements.txt
 PYTHONPATH=protocol_search python -m pytest
 ```
 
-## Current Data Layout
-
-- Raw source protocols: `data/raw`
-- Existing normalized records: `data/normalized`
-- Existing label registry: `data/label_registry.json`
-- Existing manual corrections: `data/label_corrections.json`
-- Generated corrected registry: `protocol_search/data/registry/label_registry_corrected.json`
-- Generated review queue: `protocol_search/data/registry/professor_review_queue.json`
-- Generated SQLite FTS index: `protocol_search/data/search_index/protocols.sqlite`
+The validation index is temporary and is never written to the repository.

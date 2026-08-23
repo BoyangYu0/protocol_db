@@ -140,6 +140,7 @@ export function normalizeRawProtocol(raw: unknown, resolver: ProfessorResolver, 
       followups,
       original_sentences: originalSentenceText.map((text, order) => ({
         text,
+        kind: order === 0 ? "original" as const : "translated_regularised" as const,
         source_file: sourceFile,
         source_path: sourcePath,
         page: compactText(rawQuestion.source_page ?? rawQuestion.page) || undefined,

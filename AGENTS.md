@@ -4,9 +4,9 @@ This repository contains the original PhD protocol data pipeline plus a static b
 
 ## Data Safety
 
-- Preserve original source and normalized data.
-- Do not overwrite `data/normalized/*.json`, `data/label_registry.json`, raw source files, or the existing generated database unless explicitly asked.
-- Keep repaired/generated web artifacts separate under `phd_protocol_search_web/generated/` and `phd_protocol_search_web/public/generated/`.
+- Preserve original source and normalized data in external private storage; protocol data must not be committed to this repository.
+- Do not overwrite private `normalized/*.json`, registry JSON, raw source files, or an existing generated database unless explicitly asked.
+- Keep repaired/generated web artifacts in ignored build directories or the separate private deliverable; remove temporary artifacts from the Git-backed core after validation.
 - Every repair decision must remain inspectable with old value, new value, reason, confidence, and evidence when available.
 - Maintain traceability from search results back to protocol id, source file/path, page/location if available, question, follow-ups, original sentences, extraction notes, and repair warnings.
 
@@ -22,6 +22,7 @@ This repository contains the original PhD protocol data pipeline plus a static b
 
 - Before large refactors, run the focused validation for the area touched.
 - For the static app, prefer:
+  - Configure `PROTOCOL_SEARCH_SOURCE_DATA_DIR`, `PROTOCOL_SEARCH_REGISTRY_DIR`, and `PROTOCOL_SEARCH_APP_DATA_DIR` to external private locations.
   - `cd phd_protocol_search_web && npm run build-data`
   - `cd phd_protocol_search_web && npm run test`
   - `cd phd_protocol_search_web && npm run build`

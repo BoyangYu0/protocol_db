@@ -5,8 +5,10 @@ import MiniSearch from "minisearch";
 import { buildRegistry, ProfessorResolver, type ManualCorrections, type RawRegistry } from "../lib/registry";
 import { documentsForBundle, type SearchDocument } from "../lib/search";
 import { normalizeRawProtocol } from "../lib/normalize";
+import { regularizeBundle } from "../lib/refine";
+import { canonicalTaxonomyValues, TAXONOMY_REGISTRY } from "../lib/taxonomy";
 import { dataBundleSchema, type DataBundle, type DataQualityIssue, type ProtocolRecord } from "../types/schemas";
-import { appRoot, generatedDir, legacyCorrectionsPath, listJsonFiles, manualCorrectionsPath, normalizedDir, publicGeneratedDir, readConfigProfessors, readJson, repoRoot, sourceRegistryPath, writeJson } from "./fs-utils";
+import { appRoot, generatedDir, legacyCorrectionsPath, listJsonFiles, manualCorrectionsPath, normalizedDir, publicGeneratedDir, readConfigProfessors, readJson, repoRoot, sourceRawDir, sourceRegistryPath, writeJson } from "./fs-utils";
 
 function mergeManualCorrections(...sources: ManualCorrections[]): ManualCorrections {
   const merged: ManualCorrections = { professors: {}, professor_metadata: {} };
@@ -24,7 +26,7 @@ function issueCounts(issues: DataQualityIssue[]): Record<string, number> {
 }
 
 function sourceMissingIssue(protocol: ProtocolRecord): DataQualityIssue | null {
-  const sourcePath = protocol.source_path ? path.resolve(repoRoot, protocol.source_path) : path.join(repoRoot, "data", "raw", protocol.source_file);
+  const sourcePath = path.join(sourceRawDir, protocol.source_file);
   if (existsSync(sourcePath)) return null;
   return {
     id: `${protocol.protocol_id}-missing-source-file`,
@@ -32,7 +34,7 @@ function sourceMissingIssue(protocol: ProtocolRecord): DataQualityIssue | null {
     severity: "warning",
     protocol_id: protocol.protocol_id,
     message: `Source file '${protocol.source_file}' was not found at expected path.`,
-    evidence: [sourcePath]
+    evidence: [path.posix.join("original_protocols", "raw", protocol.source_file.replace(/\\/g, "/"))]
   };
 }
 
@@ -50,7 +52,7 @@ async function main(): Promise<void> {
   for (const filePath of files) {
     try {
       const raw = JSON.parse(await readFile(filePath, "utf8"));
-      const result = normalizeRawProtocol(raw, resolver, path.relative(repoRoot, filePath));
+      const result = normalizeRawProtocol(raw, resolver, path.posix.join("original_protocols", "normalized", path.basename(filePath)));
       issues.push(...result.issues);
       if (result.protocol) {
         protocols.push(result.protocol);
@@ -63,7 +65,7 @@ async function main(): Promise<void> {
         category: "records_failing_schema_validation",
         severity: "error",
         message: error instanceof Error ? error.message : String(error),
-        evidence: [path.relative(repoRoot, filePath)]
+        evidence: [path.posix.join("original_protocols", "normalized", path.basename(filePath))]
       });
     }
   }
@@ -79,7 +81,7 @@ async function main(): Promise<void> {
     quality_issues: issues.length,
     ...Object.fromEntries(Object.entries(issueCounts(issues)).map(([key, value]) => [`issues_${key}`, value]))
   };
-  const bundle: DataBundle = dataBundleSchema.parse({
+  const baseBundle: DataBundle = dataBundleSchema.parse({
     generated_at: new Date().toISOString(),
     source_root: path.relative(appRoot, repoRoot),
     protocols,
@@ -89,6 +91,7 @@ async function main(): Promise<void> {
     quality_issues: issues,
     stats
   });
+  const bundle = regularizeBundle(baseBundle);
 
   const documents = documentsForBundle(bundle);
   const miniSearch = new MiniSearch<SearchDocument>({
@@ -116,21 +119,24 @@ async function main(): Promise<void> {
     generated_at: bundle.generated_at,
     professors: registryResult.professors,
     alias_map: registryResult.aliasMap,
-    fields: registryResult.fields,
+    fields: canonicalTaxonomyValues("fields"),
+    subfields: canonicalTaxonomyValues("subfields"),
     experiments: registryResult.experiments,
-    tags: registryResult.tags,
-    notes: "Generated from data/label_registry.json plus manual corrections. Low-confidence identities are listed in professor_review_queue.json."
+    topics: canonicalTaxonomyValues("topics"),
+    tags: canonicalTaxonomyValues("tags"),
+    taxonomy: TAXONOMY_REGISTRY,
+    notes: "Generated from source registries plus a controlled physics and experiment taxonomy. Low-confidence identities are listed in professor_review_queue.json."
   };
   const qualityReport = {
     generated_at: bundle.generated_at,
-    stats,
-    issues,
-    grouped: issues.reduce<Record<string, DataQualityIssue[]>>((acc, issue) => {
+    stats: bundle.stats,
+    issues: bundle.quality_issues,
+    grouped: bundle.quality_issues.reduce<Record<string, DataQualityIssue[]>>((acc, issue) => {
       (acc[issue.category] ??= []).push(issue);
       return acc;
     }, {})
   };
-  const lowConfidenceFollowups = issues.filter((issue) => issue.category === "low_confidence_followup_links");
+  const lowConfidenceFollowups = bundle.quality_issues.filter((issue) => issue.category === "low_confidence_followup_links");
 
   await writeJson(path.join(generatedDir, "protocol_bundle.json"), bundle);
   await writeJson(path.join(appRoot, "src", "data", "generatedBundle.json"), bundle);
@@ -140,6 +146,7 @@ async function main(): Promise<void> {
   await writeJson(path.join(generatedDir, "professor_review_queue.json"), registryResult.reviewQueue);
   await writeJson(path.join(generatedDir, "data_quality_report.json"), qualityReport);
   await writeJson(path.join(generatedDir, "low_confidence_followups.json"), lowConfidenceFollowups);
+  await writeJson(path.join(generatedDir, "taxonomy_registry.json"), TAXONOMY_REGISTRY);
 
   await writeJson(path.join(publicGeneratedDir, "protocol_bundle.json"), bundle);
   await writeJson(path.join(publicGeneratedDir, "search_documents.json"), documents);
@@ -148,9 +155,10 @@ async function main(): Promise<void> {
   await writeJson(path.join(publicGeneratedDir, "professor_review_queue.json"), registryResult.reviewQueue);
   await writeJson(path.join(publicGeneratedDir, "data_quality_report.json"), qualityReport);
   await writeJson(path.join(publicGeneratedDir, "low_confidence_followups.json"), lowConfidenceFollowups);
+  await writeJson(path.join(publicGeneratedDir, "taxonomy_registry.json"), TAXONOMY_REGISTRY);
 
-  console.log(`Built ${protocols.length} protocols, ${stats.questions} questions, ${recommendations.length} recommendations.`);
-  console.log(`Quality issues: ${issues.length}`);
+  console.log(`Built ${bundle.stats.protocols} protocols, ${bundle.stats.questions} questions, ${bundle.stats.recommendations} recommendations.`);
+  console.log(`Quality issues: ${bundle.stats.quality_issues}`);
   console.log(`Wrote ${path.relative(repoRoot, path.join(publicGeneratedDir, "protocol_bundle.json"))}`);
 }
 

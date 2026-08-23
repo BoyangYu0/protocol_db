@@ -5,6 +5,7 @@ export type ProfessorLabel = z.infer<typeof labelSchema>;
 
 export const sourceSentenceSchema = z.object({
   text: z.string(),
+  kind: z.enum(["original", "translated_regularised"]).default("original"),
   source_file: z.string().optional(),
   source_path: z.string().optional(),
   page: z.string().optional(),
@@ -26,6 +27,8 @@ export type RepairNote = z.infer<typeof repairNoteSchema>;
 export const followUpQuestionSchema = z.object({
   id: z.string(),
   text: z.string().min(1),
+  original_text: z.string().optional(),
+  source_question_id: z.string().optional(),
   relation: z.string().default("clarification"),
   original_location: z.string().optional(),
   original_order: z.number().optional(),

@@ -43,7 +43,7 @@ def split_sentences(text: str) -> list[str]:
 
 def infer_theory_experiment(fields: Iterable[str], experiments: Iterable[str], existing: Optional[str] = None) -> str:
     value = compact_text(existing).lower()
-    if value in {"theory", "experiment", "mixed", "analysis", "software"}:
+    if value in {"theory", "experiment", "mixed"}:
         return value
     joined = " ".join([*fields, *experiments]).lower()
     theory_terms = ("theory", "qft", "eft", "cosmology", "gravity", "string", "bsm", "higgs mechanism")
@@ -56,8 +56,6 @@ def infer_theory_experiment(fields: Iterable[str], experiments: Iterable[str], e
         return "theory"
     if has_experiment:
         return "experiment"
-    if any(term in joined for term in ("statistics", "analysis", "machine learning", "software")):
-        return "analysis"
     return "unknown"
 
 

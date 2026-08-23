@@ -99,6 +99,10 @@ export function ReviewPage({ bundle }: { bundle: DataBundle }) {
   const [edits, setEdits] = useState<Record<string, ReviewEdit>>(() => loadEdits());
   const [onlyChanged, setOnlyChanged] = useState(false);
   const [onlyUncertain, setOnlyUncertain] = useState(false);
+  const reviewableProfessors = useMemo(
+    () => bundle.professors.filter((professor) => professor.canonical_name.trim().toLocaleLowerCase() !== "unknown"),
+    [bundle.professors]
+  );
 
   const setEdit = (name: string, patch: Partial<ReviewEdit>) => {
     setEdits((current) => {
@@ -110,7 +114,7 @@ export function ReviewPage({ bundle }: { bundle: DataBundle }) {
 
   const visible = useMemo(() => {
     const lower = query.trim().toLocaleLowerCase();
-    return bundle.professors
+    return reviewableProfessors
       .map((professor) => ({ professor, edit: edits[professor.canonical_name], score: uncertaintyScore(professor, edits[professor.canonical_name]) }))
       .filter(({ professor, edit, score }) => {
         if (onlyChanged && !edit) return false;
@@ -135,19 +139,20 @@ export function ReviewPage({ bundle }: { bundle: DataBundle }) {
         return searchable.includes(lower);
       })
       .sort((a, b) => b.score - a.score || a.professor.canonical_name.localeCompare(b.professor.canonical_name));
-  }, [bundle.professors, edits, onlyChanged, onlyUncertain, query]);
+  }, [edits, onlyChanged, onlyUncertain, query, reviewableProfessors]);
 
-  const changedCount = Object.keys(edits).length;
-  const uncertainCount = bundle.professors.filter((professor) => uncertaintyScore(professor, edits[professor.canonical_name]) > 0).length;
+  const reviewableNames = new Set(reviewableProfessors.map((professor) => professor.canonical_name));
+  const changedCount = Object.keys(edits).filter((name) => reviewableNames.has(name)).length;
+  const uncertainCount = reviewableProfessors.filter((professor) => uncertaintyScore(professor, edits[professor.canonical_name]) > 0).length;
 
   return (
     <main className="page">
-      <p className="notice">Review basic professor information here. Edits are local to this browser until exported and merged into `manual_name_corrections.json` by a maintainer.</p>
+      <p className="notice">Review basic professor information here. The combined unidentified-professor bucket is excluded because it represents several different people. Edits are local to this browser until exported and merged into `manual_name_corrections.json` by a maintainer.</p>
       <div className="toolbar">
         <input className="search-input" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search names, aliases, institutes, fields, warnings, evidence" />
         <label className="check-label"><input type="checkbox" checked={onlyUncertain} onChange={(event) => setOnlyUncertain(event.target.checked)} /> Uncertain</label>
         <label className="check-label"><input type="checkbox" checked={onlyChanged} onChange={(event) => setOnlyChanged(event.target.checked)} /> Changed</label>
-        <button onClick={() => downloadJson("manual_name_corrections_review_patch.json", makePatch(edits, bundle.professors))} disabled={changedCount === 0}>Export review patch</button>
+        <button onClick={() => downloadJson("manual_name_corrections_review_patch.json", makePatch(edits, reviewableProfessors))} disabled={changedCount === 0}>Export review patch</button>
         <button onClick={() => {
           localStorage.removeItem(storageKey);
           setEdits({});
@@ -171,7 +176,7 @@ export function ReviewPage({ bundle }: { bundle: DataBundle }) {
               <div className="review-grid">
                 <label>Canonical name<input value={active.canonical_name} onChange={(event) => setEdit(professor.canonical_name, { canonical_name: event.target.value })} /></label>
                 <label>Institute<input value={active.institute} onChange={(event) => setEdit(professor.canonical_name, { institute: event.target.value })} /></label>
-                <label>Label<select value={active.label} onChange={(event) => setEdit(professor.canonical_name, { label: event.target.value as ProfessorLabel })}><option>unknown</option><option>theory</option><option>experiment</option><option>mixed</option></select></label>
+                <label>Label<select value={active.label} onChange={(event) => setEdit(professor.canonical_name, { label: event.target.value as ProfessorLabel })}><option value="unknown">not classified</option><option>theory</option><option>experiment</option><option>mixed</option></select></label>
                 <label>Confidence<input type="number" min="0" max="1" step="0.01" value={active.confidence} onChange={(event) => setEdit(professor.canonical_name, { confidence: Number(event.target.value) })} /></label>
                 <label className="wide">Aliases<input value={active.aliases} onChange={(event) => setEdit(professor.canonical_name, { aliases: event.target.value })} /></label>
                 <label className="wide">Fields<input value={active.fields} onChange={(event) => setEdit(professor.canonical_name, { fields: event.target.value })} /></label>

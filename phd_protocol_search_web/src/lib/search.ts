@@ -130,6 +130,10 @@ function filterMatch(question: QuestionRecord, filters: StructuredFilters): { ok
   return { ok: true, bonus };
 }
 
+export function questionMatchesFilters(question: QuestionRecord, filters: StructuredFilters): boolean {
+  return filterMatch(question, filters).ok;
+}
+
 export function searchBundle(bundle: DataBundle, query: string, filters: StructuredFilters = {}, miniSearch?: MiniSearch<SearchDocument>): RankedQuestion[] {
   const questionById = new Map<string, { question: QuestionRecord; protocol: ProtocolRecord }>();
   for (const protocol of bundle.protocols) {

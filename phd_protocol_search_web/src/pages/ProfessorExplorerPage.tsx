@@ -35,7 +35,7 @@ export function ProfessorExplorerPage({ bundle }: { bundle: DataBundle }) {
             <div className="result-header"><h3>{professor.canonical_name}</h3><span className={`label ${professor.label}`}>{professor.label}</span></div>
             <p><strong>Aliases:</strong> {professor.aliases.join(", ") || "none"}</p>
             <p><strong>Extracted variants:</strong> {professor.extracted_variants.join(", ") || "none"}</p>
-            <p><strong>Institute:</strong> {professor.institute ?? "Needs review"} <span className="muted">({(professor.institute_confidence ?? 0).toFixed(2)})</span></p>
+            <p><strong>Institute:</strong> {professor.institute ?? "Needs review"}</p>
             <p><strong>Fields:</strong> {professor.fields.join(", ") || "unknown"}</p>
             <p><strong>Counts:</strong> {matches.length} questions in {new Set(matches.map(({ protocol }) => protocol.protocol_id)).size} protocols</p>
             <p><strong>Common terms:</strong> {commonTerms.join(", ") || "none"}</p>

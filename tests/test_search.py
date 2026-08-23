@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 from protocol_search.index_sqlite import rebuild_index
-from protocol_search.search import professor_overview, search
+from protocol_search.search import professor_overview, search, search_filter_options
 
 
 def test_search_result_traceability() -> None:
     count, issues = rebuild_index()
     assert count > 0
-    results = search("CKM", limit=10)
+    results = search("calibration", limit=10)
     assert results
     assert results[0]["protocol_id"]
     assert results[0]["source_file"]
@@ -16,7 +16,7 @@ def test_search_result_traceability() -> None:
 
 def test_search_collapses_child_hits_to_one_card() -> None:
     rebuild_index()
-    results = search("thomas kuhr", limit=100)
+    results = search("calibration", limit=100)
     keys = [
         (
             result["protocol_id"],
@@ -26,7 +26,7 @@ def test_search_collapses_child_hits_to_one_card() -> None:
         for result in results
     ]
     assert len(keys) == len(set(keys))
-    assert sum(key[2] == "what are b-factories?" for key in keys) == 1
+    assert sum(key[2] == "how is detector calibration performed?" for key in keys) == 1
 
 
 def test_professor_overview_hides_seed_only_zero_count_professors() -> None:
@@ -34,5 +34,12 @@ def test_professor_overview_hides_seed_only_zero_count_professors() -> None:
     overview = professor_overview()
     assert not [row for row in overview if row["protocol_count"] == 0]
     assert not [row for row in overview if row["theory_experiment"] == "unknown"]
-    assert not [row for row in overview if row["canonical_name"] == "Georgi Dvali"]
-    assert [row for row in overview if row["canonical_name"] == "Christian Römelsberger" and row["question_count"] == 5]
+    assert [row for row in overview if row["canonical_name"] == "Ada Example" and row["question_count"] == 1]
+
+
+def test_search_uses_controlled_facets() -> None:
+    rebuild_index()
+    options = search_filter_options()
+    assert "Particle Physics" in options["fields"]
+    assert "calibration-and-resolution" in options["tags"]
+    assert options["professors"] == ["Ada Example"]

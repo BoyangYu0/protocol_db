@@ -4,11 +4,15 @@ import path from "node:path";
 
 export const appRoot = path.resolve(import.meta.dirname, "../..");
 export const repoRoot = path.resolve(appRoot, "..");
-export const normalizedDir = path.join(repoRoot, "data", "normalized");
-export const sourceRegistryPath = path.join(repoRoot, "data", "label_registry.json");
-export const legacyCorrectionsPath = path.join(repoRoot, "data", "label_corrections.json");
-export const manualCorrectionsPath = path.join(repoRoot, "protocol_search", "data", "registry", "manual_name_corrections.json");
-export const configProfessorsPath = path.join(repoRoot, "config", "professors.yaml");
+export const sourceDataDir = path.resolve(process.env.PROTOCOL_SEARCH_SOURCE_DATA_DIR || path.join(repoRoot, "data"));
+export const normalizedDir = path.resolve(process.env.PROTOCOL_SEARCH_NORMALIZED_DIR || path.join(sourceDataDir, "normalized"));
+export const sourceRawDir = path.resolve(process.env.PROTOCOL_SEARCH_RAW_DIR || path.join(sourceDataDir, "raw"));
+export const sourceRegistryDir = path.resolve(process.env.PROTOCOL_SEARCH_REGISTRY_DIR || sourceDataDir);
+export const sourceRegistryPath = path.join(sourceRegistryDir, "label_registry.json");
+export const legacyCorrectionsPath = path.join(sourceRegistryDir, "label_corrections.json");
+export const appDataDir = path.resolve(process.env.PROTOCOL_SEARCH_APP_DATA_DIR || path.join(repoRoot, "protocol_search", "data"));
+export const manualCorrectionsPath = path.join(appDataDir, "registry", "manual_name_corrections.json");
+export const configProfessorsPath = path.resolve(process.env.PROTOCOL_SEARCH_PROFESSOR_CONFIG || path.join(repoRoot, "config", "professors.yaml"));
 export const generatedDir = path.join(appRoot, "generated");
 export const publicGeneratedDir = path.join(appRoot, "public", "generated");
 

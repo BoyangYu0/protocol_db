@@ -49,10 +49,12 @@ class QuestionRecord(BaseModel):
     professor: str = "unknown"
     canonical_professor: str = "unknown"
     fields: list[str] = Field(default_factory=list)
+    subfields: list[str] = Field(default_factory=list)
     experiments: list[str] = Field(default_factory=list)
     theory_or_experiment: str = "unknown"
     question_type: str = "unknown"
     tags: list[str] = Field(default_factory=list)
+    topics: list[str] = Field(default_factory=list)
     keywords: list[str] = Field(default_factory=list)
     answer_hint: Optional[str] = None
     confidence: float = Field(default=0.5, ge=0.0, le=1.0)

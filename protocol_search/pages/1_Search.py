@@ -3,26 +3,39 @@ from __future__ import annotations
 import streamlit as st
 
 from protocol_search.index_sqlite import rebuild_index
-from protocol_search.search import search
+from protocol_search.search import search, search_filter_options
 from protocol_search.source_files import source_button
 
 
 st.set_page_config(page_title="Search", layout="wide")
 st.title("Search")
+options = search_filter_options()
 
 with st.sidebar:
     if st.button("Rebuild index"):
         count, issues = rebuild_index()
         st.success(f"Indexed {count}; issues {len(issues)}")
     query = st.text_input("Free keywords")
-    professor = st.text_input("Professor or alias")
-    canonical = st.text_input("Canonical professor")
-    field = st.text_input("Field")
-    tag = st.text_input("Tag or topic")
-    theory = st.selectbox("Theory/experiment", ["any", "theory", "experiment", "mixed", "analysis", "software", "unknown"])
+    canonical = st.selectbox("Professor", ["", *options["professors"]])
+    field = st.selectbox("Field", ["", *options["fields"]])
+    subfield = st.selectbox("Subfield", ["", *options["subfields"]])
+    theory = st.selectbox("Theory/experiment", ["any", *options["labels"]])
+    tag = st.selectbox("Tag", ["", *options["tags"]])
+    topic = st.selectbox("Topic", ["", *options["topics"]])
+    source_protocol = st.selectbox("Source protocol", ["", *options["sources"]])
     limit = st.slider("Limit", 10, 200, 50)
 
-results = search(query=query, professor=professor, canonical_professor=canonical, field=field, tag=tag, theory_experiment=theory, limit=limit)
+results = search(
+    query=query,
+    canonical_professor=canonical,
+    field=field,
+    subfield=subfield,
+    tag=tag,
+    topic=topic,
+    source_protocol=source_protocol,
+    theory_experiment=theory,
+    limit=limit,
+)
 st.caption(f"{len(results)} results")
 
 for result in results:

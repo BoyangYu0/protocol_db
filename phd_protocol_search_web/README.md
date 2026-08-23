@@ -1,14 +1,14 @@
 # PhD Protocol Search Web
 
-Static offline-first browser app for searching the PhD Protocol Database. It reads existing normalized JSON from the repository, generates corrected browser bundles and MiniSearch indexes, and serves a React/Vite app with no backend.
+Static offline-first browser app for searching the private PhD protocol corpus. Source code is kept in this repository; normalized JSON, source documents, generated browser bundles, and private distributions remain outside Git.
 
 ## If You Only Have the Distribution Zip
 
 1. Extract the zip.
 2. Open `START_HERE_Run_PhD_Protocol_Search.html` in a modern browser.
-3. If your browser blocks local JavaScript, serve the extracted folder with any local static file server and open `index.html`.
+3. Keep the HTML file beside `generated/` and `original_protocols/`; no internet connection or database server is needed.
 
-The distribution includes the searchable app, generated search data, normalized protocol JSON, and the original protocol source files under `original_protocols/`.
+The private distribution includes the searchable app, generated search data, normalized protocol JSON, and unchanged original source files under `original_protocols/`. These files are not part of the Git repository.
 
 ## Requirements
 
@@ -19,6 +19,8 @@ The distribution includes the searchable app, generated search data, normalized 
 End users of the built app do not need Python, Conda, Streamlit, FastAPI, Flask, pandas, native SQLite drivers, or a database server.
 
 ## Setup
+
+Set `PROTOCOL_SEARCH_SOURCE_DATA_DIR` to the external private directory containing `raw/` and `normalized/`, and set `PROTOCOL_SEARCH_REGISTRY_DIR` to its registry directory before running data-dependent commands.
 
 WSL2:
 
@@ -42,8 +44,8 @@ npm run dev
 
 ## Scripts
 
-- `npm run inspect-data`: summarizes current repository data layout and writes `../docs/data_layout.md`.
-- `npm run build-data`: reads `../data/normalized`, applies registry/follow-up/recommendation normalization, and writes generated static artifacts.
+- `npm run inspect-data`: summarizes the configured private corpus and writes only the ignored local file `generated_inspection.json`.
+- `npm run build-data`: reads the configured external `normalized/` directory, applies registry/follow-up/recommendation normalization, and writes ignored generated static artifacts.
 - `npm run dev`: starts the Vite development server.
 - `npm run build`: runs `build-data` and builds static files into `dist/`.
 - `npm run test`: runs Vitest coverage for schemas, registry correction, follow-up repair, recommendation extraction, traceability search, and patches.
@@ -58,20 +60,23 @@ The build script writes generated artifacts to:
 - `generated/professor_review_queue.json`
 - `generated/data_quality_report.json`
 - `generated/low_confidence_followups.json`
+- `generated/taxonomy_registry.json` (controlled fields, subfields, topics, tags, and their aliases)
 - matching files under `public/generated/` for the browser app
 
 Original data files are not overwritten.
 
+The generated bundle also regularises metadata into a controlled physics taxonomy, separates clear compound prompts into main questions and follow-ups, and merges only exact nearby duplicates that are already explicitly linked as follow-ups. Every changed question keeps inspectable repair notes with old and new values, reason, confidence, and evidence.
+
 ## Distribution
 
-Hosted static website:
+Private offline build:
 
 ```bash
 npm run build
 npm run build:single-file
 ```
 
-Deploy the contents of `dist/` to a private static host or internal university server.
+Do not deploy protocol data to a public or unlisted URL. Package the reviewed build as a local ZIP for authorized private users.
 
 Local zip:
 
@@ -94,18 +99,18 @@ A maintainer must review accepted patches, import them into source JSON, commit 
 
 The Review page is for checking and updating basic professor metadata before a new generation is published. It sorts uncertain entries first and clear or reviewed entries later. Use the search box to find names, aliases, institutes, fields, warnings, or evidence.
 
-Review edits are local to the browser until exported. Use `Export review patch` to create `manual_name_corrections_review_patch.json`, then merge the reviewed `professors` and `professor_metadata` sections into `protocol_search/data/registry/manual_name_corrections.json` in the source repository.
+Review edits are local to the browser until exported. Use `Export review patch` to create `manual_name_corrections_review_patch.json`, then merge the reviewed `professors` and `professor_metadata` sections into `$PROTOCOL_SEARCH_APP_DATA_DIR/registry/manual_name_corrections.json` in private storage.
 
 ## Self-Maintained Generation Workflow
 
 Use this loop for each new generation of the database:
 
-1. Collect new raw protocols and place redistributable source files in `data/raw/`. If redistribution is not allowed, keep only source references in the normalized record.
+1. Collect new raw protocols in the external private `raw/` directory. If redistribution is not allowed, keep only source references in the normalized record.
 2. Open the app and use Add Protocol to import/paste each new protocol.
 3. Review the auto-drafted JSON in the page. Fix professor names, follow-up links, source locations, tags, topics, and recommendations before accepting it.
 4. Export a patch file and keep it with the source submission record.
-5. For accepted patches, copy each reviewed protocol object into `data/normalized/{protocol_id}.json`.
-6. Add professor aliases, institute evidence, fields, subfields, and theory/experiment/mixed labels to `protocol_search/data/registry/manual_name_corrections.json` when the Data Quality page flags uncertainty.
+5. For accepted patches, copy each reviewed protocol object into the external private `normalized/{protocol_id}.json` directory.
+6. Add professor aliases, institute evidence, fields, subfields, and theory/experiment/mixed labels to `$PROTOCOL_SEARCH_APP_DATA_DIR/registry/manual_name_corrections.json` when the Data Quality page flags uncertainty.
 7. Use the Review page to search and check uncertain professor metadata. Export and merge accepted review patches.
 8. Run:
 
@@ -122,11 +127,11 @@ npm run test
 
 ## Registry Corrections
 
-Manual corrections are read from the existing registry correction files, especially:
+Manual corrections are read from the configured external registry and ignored local app-data directory, especially:
 
-- `../data/label_registry.json`
-- `../data/label_corrections.json`
-- `../protocol_search/data/registry/manual_name_corrections.json`
+- `$PROTOCOL_SEARCH_REGISTRY_DIR/label_registry.json`
+- `$PROTOCOL_SEARCH_REGISTRY_DIR/label_corrections.json`
+- `$PROTOCOL_SEARCH_APP_DATA_DIR/registry/manual_name_corrections.json`
 - `../config/professors.yaml`
 
 Low-confidence or ambiguous identities are emitted to `generated/professor_review_queue.json`.

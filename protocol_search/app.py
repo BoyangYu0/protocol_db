@@ -33,10 +33,9 @@ with col_b:
             st.caption(f'{result["protocol_id"]} | {result["source_file"]} | {result["canonical_professor"]}')
             source_button(result["source_file"], f'app_{result["result_key"]}')
             st.caption(result["source_path"])
-            cols = st.columns(3)
+            cols = st.columns(2)
             cols[0].write(f'Field: {result["professor_field"] or "unknown"}')
             cols[1].write(f'Type: {result["theory_experiment"]}')
-            cols[2].write(f'Confidence: {result["confidence"] or "n/a"}')
             if result["followups"]:
                 st.markdown("**Follow-ups**")
                 for item in result["followups"]:

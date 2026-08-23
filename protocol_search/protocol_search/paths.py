@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Optional
 
@@ -7,15 +8,23 @@ from typing import Optional
 PACKAGE_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = PACKAGE_ROOT.parent
 
-APP_DATA_DIR = PACKAGE_ROOT / "data"
+
+def _configured_path(variable: str, default: Path) -> Path:
+    value = os.environ.get(variable, "").strip()
+    return Path(value).expanduser().resolve() if value else default.resolve()
+
+
+APP_DATA_DIR = _configured_path("PROTOCOL_SEARCH_APP_DATA_DIR", PACKAGE_ROOT / "data")
 APP_REGISTRY_DIR = APP_DATA_DIR / "registry"
 APP_INDEX_DIR = APP_DATA_DIR / "search_index"
 
-SOURCE_DATA_DIR = REPO_ROOT / "data"
-SOURCE_NORMALIZED_DIR = SOURCE_DATA_DIR / "normalized"
-SOURCE_RAW_DIR = SOURCE_DATA_DIR / "raw"
-SOURCE_LABEL_REGISTRY = SOURCE_DATA_DIR / "label_registry.json"
-SOURCE_LABEL_CORRECTIONS = SOURCE_DATA_DIR / "label_corrections.json"
+SOURCE_DATA_DIR = _configured_path("PROTOCOL_SEARCH_SOURCE_DATA_DIR", REPO_ROOT / "data")
+SOURCE_NORMALIZED_DIR = _configured_path("PROTOCOL_SEARCH_NORMALIZED_DIR", SOURCE_DATA_DIR / "normalized")
+SOURCE_RAW_DIR = _configured_path("PROTOCOL_SEARCH_RAW_DIR", SOURCE_DATA_DIR / "raw")
+SOURCE_REGISTRY_DIR = _configured_path("PROTOCOL_SEARCH_REGISTRY_DIR", SOURCE_DATA_DIR)
+SOURCE_LABEL_REGISTRY = SOURCE_REGISTRY_DIR / "label_registry.json"
+SOURCE_LABEL_CORRECTIONS = SOURCE_REGISTRY_DIR / "label_corrections.json"
+CONFIG_PROFESSORS = _configured_path("PROTOCOL_SEARCH_PROFESSOR_CONFIG", REPO_ROOT / "config" / "professors.yaml")
 
 MANUAL_NAME_CORRECTIONS = APP_REGISTRY_DIR / "manual_name_corrections.json"
 MANUAL_QUESTION_PROFESSOR_CORRECTIONS = APP_REGISTRY_DIR / "manual_question_professor_corrections.json"

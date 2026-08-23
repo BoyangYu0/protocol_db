@@ -70,10 +70,12 @@ CREATE TABLE questions (
   question_text TEXT,
   original_question_text TEXT,
   fields TEXT,
+  subfields TEXT,
   experiments TEXT,
   theory_or_experiment TEXT,
   question_type TEXT,
   tags TEXT,
+  topics TEXT,
   keywords TEXT,
   answer_hint TEXT,
   confidence REAL,
@@ -249,7 +251,7 @@ def _insert_protocol(con: sqlite3.Connection, protocol: ProtocolRecord, registry
             linkage_conf = "low" if "low" in confs else ("medium" if "medium" in confs else "high")
             linkage_note = "; ".join(filter(None, [f.linkage_note for f in q.followups])) or None
         con.execute(
-            "INSERT INTO questions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO questions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 qpk,
                 protocol.protocol_id,
@@ -259,10 +261,12 @@ def _insert_protocol(con: sqlite3.Connection, protocol: ProtocolRecord, registry
                 q.question_text,
                 q.original_question_text,
                 _j(q.fields),
+                _j(q.subfields),
                 _j(q.experiments),
                 q.theory_or_experiment,
                 q.question_type,
                 _j(q.tags),
+                _j(q.topics),
                 _j(q.keywords),
                 q.answer_hint,
                 q.confidence,
@@ -276,14 +280,14 @@ def _insert_protocol(con: sqlite3.Connection, protocol: ProtocolRecord, registry
             fpk = f"{qpk}:F{idx}"
             followup_text.append(f.text)
             con.execute("INSERT INTO followups VALUES (?, ?, ?, ?, ?, ?, ?)", (fpk, qpk, protocol.protocol_id, f.text, f.relation, f.linkage_confidence, f.linkage_note))
-            con.execute("INSERT INTO fts_index VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", ("followup", fpk, protocol.protocol_id, q.professor, q.canonical_professor, " ".join(q.fields), q.theory_or_experiment, " ".join(q.tags), " ".join(q.keywords), f.text))
+            con.execute("INSERT INTO fts_index VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", ("followup", fpk, protocol.protocol_id, q.professor, q.canonical_professor, " ".join([*q.fields, *q.subfields]), q.theory_or_experiment, " ".join(q.tags), " ".join([*q.topics, *q.keywords]), f.text))
         body = "\n".join([q.question_text, q.original_question_text or "", q.answer_hint or "", *followup_text, *q.source_sentences])
-        con.execute("INSERT INTO fts_index VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", ("question", qpk, protocol.protocol_id, q.professor, q.canonical_professor, " ".join(q.fields), q.theory_or_experiment, " ".join(q.tags), " ".join(q.keywords), body))
+        con.execute("INSERT INTO fts_index VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", ("question", qpk, protocol.protocol_id, q.professor, q.canonical_professor, " ".join([*q.fields, *q.subfields]), q.theory_or_experiment, " ".join(q.tags), " ".join([*q.topics, *q.keywords]), body))
         for idx, text in enumerate(q.source_sentences, start=1):
             spk = f"{qpk}:S{idx}"
             con.execute("INSERT INTO source_sentences VALUES (?, ?, ?, ?)", (spk, protocol.protocol_id, qpk, text))
-            con.execute("INSERT INTO fts_index VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", ("source_sentence", spk, protocol.protocol_id, q.professor, q.canonical_professor, " ".join(q.fields), q.theory_or_experiment, " ".join(q.tags), " ".join(q.keywords), text))
-        for tag in [*q.tags, *q.keywords, *q.fields, *q.experiments]:
+            con.execute("INSERT INTO fts_index VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", ("source_sentence", spk, protocol.protocol_id, q.professor, q.canonical_professor, " ".join([*q.fields, *q.subfields]), q.theory_or_experiment, " ".join(q.tags), " ".join([*q.topics, *q.keywords]), text))
+        for tag in [*q.tags, *q.topics, *q.keywords, *q.fields, *q.subfields, *q.experiments]:
             con.execute("INSERT OR IGNORE INTO tags VALUES (?, ?, ?, ?, ?)", (f"{qpk}:{tag}", protocol.protocol_id, qpk, tag, "question"))
     for idx, rec in enumerate(protocol.study_recommendations, start=1):
         rpk = rec.recommendation_id or f"{protocol.protocol_id}:rec:{idx}"

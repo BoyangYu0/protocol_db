@@ -6,6 +6,7 @@
   "scripts": {
     "inspect-data": "tsx src/scripts/inspect-data.ts",
     "build-data": "tsx src/scripts/build-data.ts",
+    "refine-existing-data": "tsx src/scripts/refine-existing-data.ts",
     "dev": "vite --host 0.0.0.0",
     "build": "npm run build-data && vite build",
     "build:single-file": "tsx src/scripts/build-single-file.ts",
